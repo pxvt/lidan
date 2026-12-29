@@ -1,0 +1,11 @@
+# Overlay: -f docker-compose.yml -f docker-compose.rpc-proxy.yml
+services:
+  rpc-proxy:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on: [validator1]
+    ports: ["${CHAIN_LAN_IP:?set the VM LAN address}:8545:8545"]
+    volumes:
+      - ./proxy/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ${CERT_DIR:?set the directory with ca.crt, tls.crt, tls.key}:/certs:ro
+    networks: [chain]

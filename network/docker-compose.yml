@@ -1,0 +1,78 @@
+name: lidan
+# Lab only: four validators on one machine give no real fault tolerance.
+x-besu: &besu
+  image: ${BESU_IMAGE:-hyperledger/besu:24.12.0}
+  user: root   # lab only: named volumes are root-owned
+  restart: unless-stopped
+  cpus: 1.0
+  mem_limit: 2g
+services:
+  validator1:
+    <<: *besu
+    command:
+      - --genesis-file=/config/genesis.json
+      - --data-path=/data
+      - --node-private-key-file=/node/key
+      - --static-nodes-file=/config/static-nodes.json
+      - --discovery-enabled=false
+      - --min-gas-price=0
+      - --rpc-http-enabled
+      - --rpc-http-host=0.0.0.0
+      - --rpc-http-api=ETH,NET,QBFT
+      - --host-allowlist=localhost,127.0.0.1
+    ports: ["127.0.0.1:8545:8545"]   # put an mTLS proxy in front before exposing to Hosts
+    volumes:
+      - ${LIDAN_STATE_DIR:-.}/nodes/genesis.json:/config/genesis.json:ro
+      - ${LIDAN_STATE_DIR:-.}/nodes/static-nodes.json:/config/static-nodes.json:ro
+      - ${LIDAN_STATE_DIR:-.}/nodes/node1:/node:ro
+      - data1:/data
+    networks: { chain: { ipv4_address: 172.28.0.11 } }
+  validator2:
+    <<: *besu
+    command:
+      - --genesis-file=/config/genesis.json
+      - --data-path=/data
+      - --node-private-key-file=/node/key
+      - --static-nodes-file=/config/static-nodes.json
+      - --discovery-enabled=false
+      - --min-gas-price=0
+    volumes:
+      - ${LIDAN_STATE_DIR:-.}/nodes/genesis.json:/config/genesis.json:ro
+      - ${LIDAN_STATE_DIR:-.}/nodes/static-nodes.json:/config/static-nodes.json:ro
+      - ${LIDAN_STATE_DIR:-.}/nodes/node2:/node:ro
+      - data2:/data
+    networks: { chain: { ipv4_address: 172.28.0.12 } }
+  validator3:
+    <<: *besu
+    command:
+      - --genesis-file=/config/genesis.json
+      - --data-path=/data
+      - --node-private-key-file=/node/key
+      - --static-nodes-file=/config/static-nodes.json
+      - --discovery-enabled=false
+      - --min-gas-price=0
+    volumes:
+      - ${LIDAN_STATE_DIR:-.}/nodes/genesis.json:/config/genesis.json:ro
+      - ${LIDAN_STATE_DIR:-.}/nodes/static-nodes.json:/config/static-nodes.json:ro
+      - ${LIDAN_STATE_DIR:-.}/nodes/node3:/node:ro
+      - data3:/data
+    networks: { chain: { ipv4_address: 172.28.0.13 } }
+  validator4:
+    <<: *besu
+    command:
+      - --genesis-file=/config/genesis.json
+      - --data-path=/data
+      - --node-private-key-file=/node/key
+      - --static-nodes-file=/config/static-nodes.json
+      - --discovery-enabled=false
+      - --min-gas-price=0
+    volumes:
+      - ${LIDAN_STATE_DIR:-.}/nodes/genesis.json:/config/genesis.json:ro
+      - ${LIDAN_STATE_DIR:-.}/nodes/static-nodes.json:/config/static-nodes.json:ro
+      - ${LIDAN_STATE_DIR:-.}/nodes/node4:/node:ro
+      - data4:/data
+    networks: { chain: { ipv4_address: 172.28.0.14 } }
+volumes: { data1: {}, data2: {}, data3: {}, data4: {} }
+networks:
+  chain:
+    ipam: { config: [ { subnet: 172.28.0.0/24 } ] }

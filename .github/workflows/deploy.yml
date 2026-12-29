@@ -1,0 +1,52 @@
+# Manual CD to the Blockchain VM. Run it from a release tag ("Use workflow from: vX.Y.Z").
+name: deploy
+on:
+  workflow_dispatch:
+    inputs:
+      contracts:
+        description: Deploy a NEW set of contracts (first install only)
+        type: boolean
+        default: false
+concurrency:
+  group: deploy-lab
+jobs:
+  lab:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: [self-hosted, lidan-blockchain]
+    environment: lab
+    permissions:
+      contents: write
+    env:
+      LIDAN_STATE_DIR: ${{ vars.LIDAN_STATE_DIR }}
+      CHAIN_LAN_IP: ${{ vars.CHAIN_LAN_IP }}
+      CERT_DIR: ${{ vars.CERT_DIR }}
+      HOST1_ADDRESS: ${{ vars.HOST1_ADDRESS }}
+      HOST2_ADDRESS: ${{ vars.HOST2_ADDRESS }}
+      IDENTITY_PUBKEYS_FILE: ${{ vars.IDENTITY_PUBKEYS_FILE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Check configuration
+        run: |
+          for v in LIDAN_STATE_DIR CHAIN_LAN_IP CERT_DIR HOST1_ADDRESS HOST2_ADDRESS IDENTITY_PUBKEYS_FILE; do
+            [ -n "${!v}" ] || { echo "environment variable $v is not set"; exit 1; }
+          done
+          case "$LIDAN_STATE_DIR" in /*) ;; *) echo "LIDAN_STATE_DIR must be absolute"; exit 1;; esac
+      - run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - run: make up
+      - run: docker compose -f network/docker-compose.yml -f network/docker-compose.rpc-proxy.yml up -d
+      - run: bash scripts/ci/wait-blocks.sh
+      - if: inputs.contracts
+        run: npm run deploy
+        env:
+          DEPLOYER_KEY: ${{ secrets.DEPLOYER_KEY }}
+      - run: npx hardhat run scripts/verify-deployment.ts --network lab
+      - run: cp "$LIDAN_STATE_DIR/deployments-lab.json" .
+      - uses: actions/upload-artifact@v4
+        with: { name: deployments-lab, path: deployments-lab.json }
+      - name: Attach addresses to the release
+        if: inputs.contracts
+        run: gh release upload "$GITHUB_REF_NAME" deployments-lab.json --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}

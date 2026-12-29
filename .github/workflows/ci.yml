@@ -1,0 +1,107 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm run test:offline
+      - run: shellcheck network/generate.sh integration/host/bindings.sh scripts/ci/*.sh pki/scripts/*.sh -e SC1090,SC1091
+
+  pki:             # real step-ca: init, issue every certificate, verify; load the firewall rules
+    runs-on: ubuntu-latest
+    env:
+      STEPPATH: ${{ github.workspace }}/.ci-ca
+      PKI_PASSWORD_FILE: ${{ github.workspace }}/.ci-password
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install step
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo smallstep/cli --pattern 'step-cli_amd64.deb' --dir /tmp/step
+          gh release download --repo smallstep/certificates --pattern 'step-ca_amd64.deb' --dir /tmp/step
+          sudo dpkg -i /tmp/step/*.deb
+          sudo apt-get update && sudo apt-get install -y nftables
+      - run: |
+          echo "127.0.0.1 ca.lab.local" | sudo tee -a /etc/hosts
+          openssl rand -hex 16 > "$PKI_PASSWORD_FILE"
+          make -C pki init
+          step-ca "$STEPPATH/config/ca.json" --password-file "$PKI_PASSWORD_FILE" > ca.log 2>&1 &
+          for i in $(seq 30); do step ca health && break; sleep 1; done
+          make -C pki issue-all
+          make -C pki check
+      - run: for f in pki/firewall/*.nft; do sudo nft -c -f "$f"; done
+      - if: failure()
+        run: cat ca.log || true
+
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - run: npx hardhat compile
+      - run: npx hardhat test
+      - run: node scripts/release.mjs v0.0.0
+      - uses: actions/upload-artifact@v4
+        with: { name: abi-ci, path: abi-v0.0.0.tgz }
+
+  host-bindings:   # can the Host repo generate and compile Go bindings from our ABI?
+    needs: contracts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.22', cache: false }
+      - uses: actions/download-artifact@v4
+        with: { name: abi-ci }
+      - run: go install github.com/ethereum/go-ethereum/cmd/abigen@v1.14.12
+      - run: |
+          export PATH="$PATH:$(go env GOPATH)/bin"
+          ABI_TGZ="$PWD/abi-v0.0.0.tgz" DEPS_FILE=integration/host/deps.env OUT="$RUNNER_TEMP/hc/chainclient" bash integration/host/bindings.sh
+          cd "$RUNNER_TEMP/hc"
+          go mod init bindcheck
+          go get github.com/ethereum/go-ethereum@v1.14.12
+          go mod tidy
+          go build ./...
+
+  e2e:             # real 4-validator network, deploy, verify, mTLS proxy, fail-closed condition
+    needs: contracts
+    runs-on: ubuntu-latest
+    env:
+      HOST1_ADDRESS: '0x1111111111111111111111111111111111111111'
+      HOST2_ADDRESS: '0x2222222222222222222222222222222222222222'
+      CHAIN_LAN_IP: 127.0.0.2
+      CERT_DIR: ${{ github.workspace }}/ci-certs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - run: make up
+      - run: bash scripts/ci/wait-blocks.sh
+      - run: |
+          npm run keys
+          export DEPLOYER_KEY="0x$(openssl rand -hex 32)"
+          npm run deploy
+          npx hardhat run scripts/verify-deployment.ts --network lab
+      - name: mTLS proxy accepts Hosts only
+        run: bash scripts/ci/test-proxy.sh
+      - name: Without quorum blocks stop but reads still answer
+        run: bash scripts/ci/test-quorum.sh
+      - if: failure()
+        run: docker compose -f network/docker-compose.yml logs --tail 100
