@@ -1,0 +1,16 @@
+node_modules/
+artifacts/
+cache/
+build/
+abi-*.tgz
+keys/
+.env
+network/networkFiles/
+network/nodes/
+deployments-*.json
+pki/out/
+*.key
+password*.txt
+runtime/
+deploy/online/.env
+deploy/online/gonna.env

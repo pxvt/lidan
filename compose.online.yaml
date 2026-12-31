@@ -1,0 +1,82 @@
+# Online mode: Frontend -> Server (gonna) -> Backend. No blockchain: the Server uses its own dev chain.
+# Images come from the other repos. Mount paths marked (assumed) must match their own compose files.
+name: lidan-online
+
+services:
+  certs:
+    image: ${OPENSSL_IMAGE:-alpine/openssl:latest}
+    user: "${HOST_UID:-1000}"
+    entrypoint: ["sh", "/pki/dev-certs.sh", "/certs"]
+    volumes:
+      - ./pki/scripts:/pki:ro
+      - ./runtime/certs:/certs
+
+  frontend:
+    image: ${FRONTEND_IMAGE:?set FRONTEND_IMAGE in deploy/online/.env}
+    depends_on:
+      certs: { condition: service_completed_successfully }
+      gonna: { condition: service_started }
+    ports: ["127.0.0.1:443:443"]
+    volumes:
+      - ./runtime/certs/frontend:${FRONTEND_CERT_PATH:-/etc/nginx/certs}:ro   # (assumed)
+    networks: [edge]
+
+  gonna:
+    image: ${GONNA_IMAGE:?set GONNA_IMAGE in deploy/online/.env}
+    depends_on:
+      certs: { condition: service_completed_successfully }
+      redis: { condition: service_started }
+    env_file: [ "${GONNA_ENV_FILE:-deploy/online/gonna.env}" ]
+    environment:
+      CHAIN_MODE: dev
+      BACKEND_MODE: ${BACKEND_MODE:-memory}
+      CORS_ALLOW_ORIGINS: https://app1.lab.local
+    ports: ["127.0.0.1:8443:8443"]
+    volumes:
+      - ./runtime/certs/gonna:${GONNA_CERT_PATH:-/certs}:ro                   # (assumed)
+      - ${GONNA_REGISTRY:?path to registry.json from gonna make keys}:${GONNA_REGISTRY_PATH:-/keys/registry.json}:ro   # (assumed)
+      - gonna-data:/data
+    networks: [edge, internal]
+
+  redis:
+    image: redis:7-alpine
+    depends_on:
+      certs: { condition: service_completed_successfully }
+    command: ["redis-server", "--port", "0", "--tls-port", "6379", "--tls-cert-file", "/certs/redis.crt",
+              "--tls-key-file", "/certs/redis.key", "--tls-ca-cert-file", "/certs/ca.crt", "--save", ""]
+    volumes: [ "./runtime/certs/redis:/certs:ro" ]
+    networks: [internal]
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: trustchain
+      POSTGRES_DB: trustchain
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/online/.env}
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U trustchain"], interval: 3s, retries: 20 }
+    volumes: [ "pg:/var/lib/postgresql/data" ]
+    networks: [internal]
+
+  backend:
+    image: ${BACKEND_IMAGE:?set BACKEND_IMAGE in deploy/online/.env}
+    restart: on-failure   # waits for the Server to write its token public key
+    depends_on:
+      certs: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+      gonna: { condition: service_started }
+    environment:
+      DATABASE_URL: postgres://trustchain:${POSTGRES_PASSWORD}@postgres:5432/trustchain?sslmode=disable
+      REDIS_URL: ${BACKEND_REDIS_URL:-}
+      TLS_CERT: /certs/backend.crt
+      TLS_KEY: /certs/backend.key
+      TLS_CLIENT_CA: /certs/ca.crt
+      TOKEN_PUBKEY: /keys/host-token-pub.pem
+    volumes:
+      - ./runtime/certs/backend:/certs:ro
+      - gonna-data:/keys:ro   # (assumed) the Server writes host-token-pub.pem to /data
+    networks: [internal]
+
+volumes: { gonna-data: {}, pg: {} }
+networks:
+  edge: {}
+  internal: {}

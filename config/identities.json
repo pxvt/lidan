@@ -1,0 +1,131 @@
+[
+  {
+    "id": "u-admin",
+    "role": "ADMIN",
+    "department": "it",
+    "org": "FTES",
+    "orgType": "internal",
+    "scope": "global",
+    "warehouseIds": [],
+    "clearance": 3,
+    "certifications": [
+      "HAZMAT"
+    ],
+    "approvalLimitUSD": 1000000000,
+    "onCall": true
+  },
+  {
+    "id": "u-mgr",
+    "role": "LOGISTICS_MANAGER",
+    "department": "operations",
+    "org": "FTES",
+    "orgType": "internal",
+    "scope": "global",
+    "warehouseIds": [],
+    "clearance": 3,
+    "certifications": [
+      "HAZMAT"
+    ],
+    "approvalLimitUSD": 100000,
+    "onCall": false
+  },
+  {
+    "id": "u-hcm",
+    "role": "WAREHOUSE_STAFF",
+    "department": "warehouse",
+    "org": "FTES",
+    "orgType": "internal",
+    "scope": "site",
+    "warehouseIds": [
+      "WH-HCM"
+    ],
+    "clearance": 2,
+    "certifications": [],
+    "approvalLimitUSD": 0,
+    "onCall": false
+  },
+  {
+    "id": "u-han",
+    "role": "WAREHOUSE_STAFF",
+    "department": "warehouse",
+    "org": "FTES",
+    "orgType": "internal",
+    "scope": "site",
+    "warehouseIds": [
+      "WH-HAN"
+    ],
+    "clearance": 2,
+    "certifications": [
+      "HAZMAT"
+    ],
+    "approvalLimitUSD": 0,
+    "onCall": false
+  },
+  {
+    "id": "u-disp",
+    "role": "DISPATCHER",
+    "department": "operations",
+    "org": "FTES",
+    "orgType": "internal",
+    "scope": "global",
+    "warehouseIds": [],
+    "clearance": 2,
+    "certifications": [
+      "HAZMAT"
+    ],
+    "approvalLimitUSD": 0,
+    "onCall": false
+  },
+  {
+    "id": "u-fin",
+    "role": "FINANCE",
+    "department": "finance",
+    "org": "FTES",
+    "orgType": "internal",
+    "scope": "global",
+    "warehouseIds": [],
+    "clearance": 3,
+    "certifications": [],
+    "approvalLimitUSD": 50000,
+    "onCall": false
+  },
+  {
+    "id": "u-carrier",
+    "role": "CARRIER",
+    "department": "external",
+    "org": "VNEXPRESS",
+    "orgType": "external",
+    "scope": "org",
+    "warehouseIds": [],
+    "clearance": 2,
+    "certifications": [],
+    "approvalLimitUSD": 0,
+    "onCall": true
+  },
+  {
+    "id": "u-supplier",
+    "role": "SUPPLIER",
+    "department": "external",
+    "org": "TECHPARTS",
+    "orgType": "external",
+    "scope": "org",
+    "warehouseIds": [],
+    "clearance": 2,
+    "certifications": [],
+    "approvalLimitUSD": 0,
+    "onCall": false
+  },
+  {
+    "id": "u-auditor",
+    "role": "AUDITOR",
+    "department": "compliance",
+    "org": "FTES",
+    "orgType": "internal",
+    "scope": "global",
+    "warehouseIds": [],
+    "clearance": 3,
+    "certifications": [],
+    "approvalLimitUSD": 0,
+    "onCall": false
+  }
+]

@@ -1,0 +1,32 @@
+#!/usr/sbin/nft -f
+# lidan: JSON-RPC 8545 (Hosts only), step-ca 9000 (lab network)
+# EDIT the addresses below first and keep a console open. IPv4 allow rules only.
+# Touches only its own table, so Docker's rules stay in place.
+define ADMIN = 192.168.56.1
+define HOSTS = { 192.168.56.11, 192.168.56.12 }
+define LAB   = 192.168.56.0/24
+
+table inet lidan_fw
+delete table inet lidan_fw
+
+table inet lidan_fw {
+  chain input {
+    type filter hook input priority filter; policy drop;
+    iif "lo" accept
+    ct state established,related accept
+    ct state invalid drop
+    icmp type echo-request accept
+    icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert } accept
+    udp dport 68 accept
+    ip saddr $ADMIN tcp dport 22 accept
+    ip saddr $LAB tcp dport 9000 accept
+  }
+
+  # Ports published by Docker bypass "input". A drop here is final; anything not listed is closed.
+  chain forward {
+    type filter hook forward priority filter - 10; policy accept;
+    ct state established,related accept
+    ct status dnat ip saddr $HOSTS ct original proto-dst 8545 accept
+    ct status dnat drop
+  }
+}

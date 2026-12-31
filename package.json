@@ -1,0 +1,24 @@
+{
+  "name": "lidan",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TrustChain blockchain component: Besu QBFT network and four contracts",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test:offline": "node --test test/offline/*.test.mjs",
+    "compile": "hardhat compile",
+    "test:contracts": "hardhat test",
+    "keys": "node scripts/gen-lab-keys.mjs",
+    "deploy": "hardhat run scripts/deploy.ts --network lab"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "5.0.0",
+    "hardhat": "^2.26.0",
+    "ts-node": "10.9.2",
+    "typescript": "5.6.3",
+    "ethers": "^6.14.0"
+  }
+}

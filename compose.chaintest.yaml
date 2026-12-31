@@ -1,0 +1,108 @@
+# Blockchain test mode: Besu (4 validators) + mTLS proxy + integration tests, all on one Docker network.
+#   make chain-test        run and exit        make chain-down    wipe
+name: lidan-chaintest
+
+x-validator: &validator
+  image: ${BESU_IMAGE:-hyperledger/besu:24.12.0}
+  user: root
+  mem_limit: 1g
+  depends_on:
+    genesis: { condition: service_completed_successfully }
+
+services:
+  certs:
+    image: ${OPENSSL_IMAGE:-alpine/openssl:latest}
+    user: "${HOST_UID:-1000}"
+    entrypoint: ["sh", "/pki/dev-certs.sh", "/certs"]
+    volumes:
+      - ./pki/scripts:/pki:ro
+      - ./runtime/certs:/certs
+
+  genesis:
+    image: ${BESU_IMAGE:-hyperledger/besu:24.12.0}
+    user: root
+    entrypoint: ["bash", "/scripts/genesis.sh"]
+    volumes:
+      - ./docker/genesis.sh:/scripts/genesis.sh:ro
+      - ./network/qbftConfigFile.json:/config/qbftConfigFile.json:ro
+      - chain:/chain
+
+  validator1:
+    <<: *validator
+    command:
+      - --genesis-file=/chain/genesis.json
+      - --data-path=/data
+      - --node-private-key-file=/chain/nodes/node1/key
+      - --static-nodes-file=/chain/static-nodes.json
+      - --discovery-enabled=false
+      - --min-gas-price=0
+      - --rpc-http-enabled
+      - --rpc-http-host=0.0.0.0
+      - --rpc-http-api=ETH,NET,QBFT
+      - --host-allowlist=localhost,127.0.0.1,validator1
+    ports: ["127.0.0.1:8545:8545"]
+    volumes: [ "chain:/chain:ro", "data1:/data" ]
+    networks: { chain: { ipv4_address: 172.29.0.11 } }
+
+  validator2:
+    <<: *validator
+    command:
+      - --genesis-file=/chain/genesis.json
+      - --data-path=/data
+      - --node-private-key-file=/chain/nodes/node2/key
+      - --static-nodes-file=/chain/static-nodes.json
+      - --discovery-enabled=false
+      - --min-gas-price=0
+    volumes: [ "chain:/chain:ro", "data2:/data" ]
+    networks: { chain: { ipv4_address: 172.29.0.12 } }
+
+  validator3:
+    <<: *validator
+    command:
+      - --genesis-file=/chain/genesis.json
+      - --data-path=/data
+      - --node-private-key-file=/chain/nodes/node3/key
+      - --static-nodes-file=/chain/static-nodes.json
+      - --discovery-enabled=false
+      - --min-gas-price=0
+    volumes: [ "chain:/chain:ro", "data3:/data" ]
+    networks: { chain: { ipv4_address: 172.29.0.13 } }
+
+  validator4:
+    <<: *validator
+    command:
+      - --genesis-file=/chain/genesis.json
+      - --data-path=/data
+      - --node-private-key-file=/chain/nodes/node4/key
+      - --static-nodes-file=/chain/static-nodes.json
+      - --discovery-enabled=false
+      - --min-gas-price=0
+    volumes: [ "chain:/chain:ro", "data4:/data" ]
+    networks: { chain: { ipv4_address: 172.29.0.14 } }
+
+  rpc-proxy:
+    image: nginx:1.27-alpine
+    depends_on:
+      certs: { condition: service_completed_successfully }
+      validator1: { condition: service_started }
+    volumes:
+      - ./network/proxy/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./runtime/certs/blockchain:/certs:ro
+    networks: [chain]
+
+  tests:
+    build: { context: ., dockerfile: docker/Dockerfile.test }
+    depends_on:
+      rpc-proxy: { condition: service_started }
+      validator1: { condition: service_started }
+      validator2: { condition: service_started }
+      validator3: { condition: service_started }
+      validator4: { condition: service_started }
+    volumes:
+      - ./runtime/certs:/certs:ro
+    networks: [chain]
+
+volumes: { chain: {}, data1: {}, data2: {}, data3: {}, data4: {} }
+networks:
+  chain:
+    ipam: { config: [ { subnet: 172.29.0.0/24 } ] }

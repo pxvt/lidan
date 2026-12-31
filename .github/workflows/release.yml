@@ -1,0 +1,25 @@
+name: release
+on:
+  push:
+    tags: ['v*.*.*']
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+  release:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - run: npx hardhat compile
+      - run: node scripts/release.mjs "$GITHUB_REF_NAME"
+      - run: sha256sum abi-*.tgz > SHA256SUMS
+      - run: gh release create "$GITHUB_REF_NAME" abi-*.tgz SHA256SUMS spec/policy-bundle-v7.json --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
