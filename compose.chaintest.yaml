@@ -94,6 +94,10 @@ services:
     build: { context: ., dockerfile: docker/Dockerfile.test }
     depends_on:
       rpc-proxy: { condition: service_started }
+      validator1: { condition: service_started }
+      validator2: { condition: service_started }
+      validator3: { condition: service_started }
+      validator4: { condition: service_started }
     volumes:
       - ./runtime/certs:/certs:ro
     networks: [chain]
