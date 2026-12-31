@@ -105,3 +105,19 @@ jobs:
         run: bash scripts/ci/test-quorum.sh
       - if: failure()
         run: docker compose -f network/docker-compose.yml logs --tail 100
+
+  compose-modes:   # blockchain test mode for real; online mode is only config-checked (images live elsewhere)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make chain-test
+      - if: failure()
+        run: docker compose -f compose.chaintest.yaml logs --tail 100
+      - run: docker compose -f compose.online.yaml config -q
+        env:
+          FRONTEND_IMAGE: x
+          GONNA_IMAGE: x
+          BACKEND_IMAGE: x
+          POSTGRES_PASSWORD: x
+          GONNA_REGISTRY: /tmp/registry.json
+          GONNA_ENV_FILE: /dev/null

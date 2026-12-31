@@ -5,6 +5,11 @@ Chỉ **Host** nói chuyện với chain; Front-end không bao giờ gọi trự
 
 > Trạng thái: phần JavaScript offline đã chạy và đạt. **Solidity, script deploy và mạng Besu chưa được biên dịch hay chạy.** Xem [docs/TEST-REPORT.md](docs/TEST-REPORT.md).
 
+## Hai chế độ Docker Compose
+    make online        # Frontend → Server → Backend, không blockchain
+    make chain-test    # blockchain thật + test tích hợp
+Xem [docs/MODES.md](docs/MODES.md).
+
 ## Chạy
     npm run test:offline                 # không cần cài gì
     npm install && npm run compile && npm run test:contracts

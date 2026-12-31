@@ -11,3 +11,6 @@ deployments-*.json
 pki/out/
 *.key
 password*.txt
+runtime/
+deploy/online/.env
+deploy/online/gonna.env

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-dc() { docker compose -f network/docker-compose.yml "$@"; }
+dc() { docker compose -f "${COMPOSE:-network/docker-compose.yml}" "$@"; }
 height() {
   curl -sf -m 3 -H 'content-type: application/json' -d '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' \
     http://127.0.0.1:8545 | sed -n 's/.*"result":"\(0x[0-9a-f]*\)".*/\1/p'
